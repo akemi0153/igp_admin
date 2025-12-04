@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import {
   DashboardIcon,
   HomeIcon,
@@ -103,26 +104,26 @@ interface DashboardStats {
 
 // Icon components
 const RoomsIcon = () => (
-  <div className="rounded-full bg-primary/10 p-3">
-    <HomeIcon className="w-6 h-6 text-primary" />
+  <div className="rounded-full bg-blue-500/20 p-3 backdrop-blur-sm border border-blue-400/30">
+    <HomeIcon className="w-5 h-5 text-blue-600" />
   </div>
 );
 
 const BookingsIcon = () => (
-  <div className="rounded-full bg-blue/10 p-3">
-    <CalendarIcon className="w-6 h-6 text-blue" />
+  <div className="rounded-full bg-cyan-500/20 p-3 backdrop-blur-sm border border-cyan-400/30">
+    <CalendarIcon className="w-5 h-5 text-cyan-600" />
   </div>
 );
 
 const RevenueIcon = () => (
-  <div className="rounded-full bg-green/10 p-3">
-    <TokensIcon className="w-6 h-6 text-green" />
+  <div className="rounded-full bg-emerald-500/20 p-3 backdrop-blur-sm border border-emerald-400/30">
+    <TokensIcon className="w-5 h-5 text-emerald-600" />
   </div>
 );
 
 const InventoryIcon = () => (
-  <div className="rounded-full bg-orange-400/10 p-3">
-    <ArchiveIcon className="w-6 h-6 text-orange-400" />
+  <div className="rounded-full bg-orange-500/20 p-3 backdrop-blur-sm border border-orange-400/30">
+    <ArchiveIcon className="w-5 h-5 text-orange-600" />
   </div>
 );
 
@@ -136,16 +137,17 @@ interface OverviewCardProps {
 
 const OverviewCard = ({ label, value, Icon, subtitle }: OverviewCardProps) => {
   return (
-    <div className="rounded-lg bg-white p-6 shadow-sm border border-gray-200">
-      <Icon />
-
-      <div className="mt-6">
-        <div className="mb-1.5 text-2xl font-bold text-gray-900">
+    <div className="rounded-3xl bg-white/10 backdrop-blur-xl p-5 shadow-lg border border-white/20 hover:border-white/40 transition-all duration-300 hover:bg-white/15 flex items-start gap-3">
+      <div className="shrink-0 mt-1">
+        <Icon />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-xs font-medium text-gray-600">{label}</div>
+        <div className="mt-1 text-2xl font-bold text-gray-900">
           {value}
         </div>
-        <div className="text-sm font-medium text-gray-700">{label}</div>
         {subtitle && (
-          <div className="mt-1 text-sm text-gray-600">{subtitle}</div>
+          <div className="mt-1.5 text-xs text-gray-600">{subtitle}</div>
         )}
       </div>
     </div>
@@ -161,7 +163,7 @@ interface TableProps {
 
 const TableCard = ({ title, children, count }: TableProps) => {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+    <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl p-4 shadow-lg sm:p-6 hover:border-white/40 transition-all duration-300">
       <div className="mb-6">
         <h2 className="text-xl font-bold text-gray-900">
           {title} {count !== undefined && `(${count})`}
@@ -176,34 +178,78 @@ const TableCard = ({ title, children, count }: TableProps) => {
 
 // Sidebar component
 const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (tab: 'overview' | 'rooms' | 'bookings' | 'inventory' | 'payments' | 'credits') => void }) => {
-  const handleLogout = () => {
-    // Add your logout logic here
-    if (confirm('Are you sure you want to logout?')) {
-      // Implement logout functionality
-      alert('Logout functionality would be implemented here');
-    }
+  const handleLogout = async () => {
+    toast.custom((t) => (
+      <div className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-lg border border-gray-200">
+        <p className="font-semibold text-gray-900">Confirm Logout</p>
+        <p className="text-sm text-gray-600">Are you sure you want to logout from your account?</p>
+        <div className="flex gap-2 justify-end">
+          <button
+            onClick={() => toast.dismiss(t)}
+            className="px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss(t);
+              const loadingToast = toast.loading('Logging out...');
+              try {
+                // Sign out from Supabase
+                await supabase.auth.signOut();
+                
+                // Clear localStorage
+                localStorage.removeItem('authToken');
+                localStorage.removeItem('user');
+                sessionStorage.clear();
+                
+                toast.dismiss(loadingToast);
+                toast.success('Logged out successfully', {
+                  description: 'You have been logged out from your account',
+                  duration: 2000,
+                });
+                
+                // Redirect to login page
+                setTimeout(() => {
+                  window.location.href = '/auth/login';
+                }, 2000);
+              } catch (error) {
+                toast.dismiss(loadingToast);
+                toast.error('Logout failed', {
+                  description: error instanceof Error ? error.message : 'An error occurred during logout',
+                  duration: 3000,
+                });
+              }
+            }}
+            className="px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-all"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+    ), {
+      duration: Infinity,
+    });
   };
 
   return (
-    <div className="fixed left-0 top-0 h-full w-72 bg-white border-r border-gray-200 shadow-lg flex flex-col">
+    <div className="fixed left-0 top-0 h-full w-80 bg-white/80 backdrop-blur-xl border-r border-white/20 shadow-lg flex flex-col">
       {/* Logo/Brand */}
-      <div className="p-6 border-b border-gray-200 bg-gradient-to-br from-gray-50 to-white">
-        <div className="flex items-start gap-4 mb-3">
+      <div className="p-4 border-b border-white/20 bg-white/40 backdrop-blur-sm">
+        <div className="flex items-center gap-2 mb-1.5">
           <img 
             src="/logo.png" 
             alt="ASCOT Logo" 
-            className="w-14 h-14 rounded shadow-sm"
+            className="w-9 h-9 rounded-lg shadow-sm"
           />
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900 leading-tight">ASCOT</h1>
-            <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Admin Dashboard</p>
-          </div>
+          <h1 className="text-lg font-bold text-gray-900">ASCOT</h1>
         </div>
-        <p className="text-xs text-gray-600 font-medium ml-0">SmartStock System</p>
+        <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide ml-0">Admin Dashboard</p>
+        <p className="text-xs text-gray-600 font-medium mt-1">SmartStock System</p>
       </div>
 
       {/* Navigation Menu */}
-      <nav className="flex-1 px-3 py-6 overflow-y-auto">
+      <nav className="flex-1 px-2 py-2 overflow-y-auto">
         <div className="space-y-1">
           {[
             { id: 'overview' as const, label: 'Dashboard', icon: DashboardIcon },
@@ -217,15 +263,21 @@ const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab:
             return (
               <Button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  toast.success(`Switched to ${item.label}`, {
+                    description: `You are now viewing ${item.label}`,
+                    duration: 2000,
+                  });
+                }}
                 variant={activeTab === item.id ? "default" : "ghost"}
-                className={`w-full justify-start gap-3 h-12 px-4 rounded-lg font-medium text-base transition-all ${
+                className={`w-full justify-start gap-3 h-10 px-4 rounded-lg font-medium text-sm transition-all ${
                   activeTab === item.id
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? 'bg-blue-600 text-white shadow-md hover:bg-blue-700'
+                    : 'text-gray-700 hover:bg-white/30'
                 }`}
               >
-                <IconComponent className="w-5 h-5 flex-shrink-0" />
+                <IconComponent className="w-5 h-5 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </Button>
             );
@@ -234,26 +286,25 @@ const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab:
       </nav>
 
       {/* User Profile & Logout */}
-      <div className="border-t border-gray-200 p-4 bg-gray-50">
-        <div className="bg-white rounded-lg p-4 mb-3 border border-gray-200">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center flex-shrink-0 shadow-md">
-              <span className="text-white font-bold text-lg">JS</span>
+      <div className="border-t border-white/20 p-3 bg-white/40 backdrop-blur-sm space-y-2">
+        <div className="bg-white/50 rounded-lg p-2.5 border border-white/30 backdrop-blur-sm hover:bg-white/60 transition-all">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-blue-500/30 rounded-lg flex items-center justify-center shrink-0 border border-blue-400/30 backdrop-blur-sm">
+              <span className="text-blue-600 font-bold text-xs">JS</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-gray-900 truncate">John Smith</p>
-              <p className="text-xs text-gray-500">Administrator</p>
+              <p className="font-semibold text-gray-900 truncate text-xs">John Smith</p>
+              <p className="text-xs text-gray-600">Administrator</p>
             </div>
           </div>
         </div>
-        <Button
+        <button
           onClick={handleLogout}
-          variant="ghost"
-          className="w-full justify-start gap-3 h-10 px-4 text-red-600 hover:bg-red-50 hover:text-red-700 font-medium rounded-lg transition-all"
+          className="w-full flex items-center justify-start gap-2 h-8 px-3 text-red-600 hover:bg-red-50 hover:text-red-700 font-medium rounded-lg transition-all text-xs cursor-pointer relative z-50"
         >
-          <ExitIcon className="w-5 h-5" />
+          <ExitIcon className="w-4 h-4 shrink-0" />
           <span className="truncate">Logout</span>
-        </Button>
+        </button>
       </div>
     </div>
   );
@@ -308,6 +359,7 @@ export default function AdminDashboard() {
     try {
       setLoading(true);
       setError(null);
+      const toastId = toast.loading('Loading dashboard data...');
 
       // Fetch rooms
       const { data: roomsData, error: roomsError } = await supabase
@@ -372,8 +424,19 @@ export default function AdminDashboard() {
         totalInventoryValue,
         lowStockItems,
       });
+
+      toast.dismiss(toastId);
+      toast.success('Dashboard loaded successfully', {
+        description: `Loaded ${(roomsData || []).length} rooms, ${(bookingsData || []).length} bookings, and more`,
+        duration: 3000,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      toast.error('Failed to load dashboard', {
+        description: errorMessage,
+        duration: 4000,
+      });
     } finally {
       setLoading(false);
     }
@@ -411,7 +474,7 @@ export default function AdminDashboard() {
     return (
       <div className="flex h-screen bg-gray-50">
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className="flex-1 ml-72">
+        <div className="flex-1 ml-80">
           <Header {...getPageTitle()} />
           <div className="flex items-center justify-center h-96">
             <div className="text-center">
@@ -428,7 +491,7 @@ export default function AdminDashboard() {
     return (
       <div className="flex h-screen bg-gray-50">
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className="flex-1 ml-72">
+        <div className="flex-1 ml-80">
           <Header {...getPageTitle()} />
           <div className="p-6">
             <div className="rounded-lg bg-red-50 border border-red-200 p-6">
@@ -453,11 +516,17 @@ export default function AdminDashboard() {
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
       
       {/* Main Content */}
-      <div className="flex-1 ml-72 flex flex-col">
+      <div className="flex-1 ml-80 flex flex-col">
         <Header {...getPageTitle()} />
         
         {/* Page Content */}
         <div className="flex-1 overflow-auto p-6">
+          {/* Tab Navigation Toast */}
+          {activeTab !== 'overview' && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-sm text-blue-800">Viewing <span className="font-semibold">{getPageTitle().title}</span></p>
+            </div>
+          )}
           {/* Tab Content */}
           {activeTab === 'overview' && (
         <div className="space-y-8">
@@ -492,7 +561,7 @@ export default function AdminDashboard() {
           {/* Recent Activity Grid */}
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Recent Bookings */}
-            <div className="rounded-lg bg-white p-6 shadow-sm border border-gray-200">
+            <div className="rounded-2xl bg-white/10 backdrop-blur-xl p-6 shadow-lg border border-white/20 hover:border-white/40 transition-all duration-300">
               <h3 className="mb-6 text-xl font-bold text-gray-900">
                 Recent Bookings
               </h3>
@@ -518,7 +587,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Recent Payments */}
-            <div className="rounded-lg bg-white p-6 shadow-sm border border-gray-200">
+            <div className="rounded-2xl bg-white/10 backdrop-blur-xl p-6 shadow-lg border border-white/20 hover:border-white/40 transition-all duration-300">
               <h3 className="mb-6 text-xl font-bold text-gray-900">
                 Recent Payments
               </h3>
