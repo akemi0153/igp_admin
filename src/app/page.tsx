@@ -177,7 +177,7 @@ const TableCard = ({ title, children, count }: TableProps) => {
 };
 
 // Sidebar component
-const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (tab: 'overview' | 'rooms' | 'bookings' | 'inventory' | 'payments' | 'credits') => void }) => {
+const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (tab: 'overview' | 'rooms' | 'bookings' | 'inventory' | 'payments' | 'credits' | 'users') => void }) => {
   const handleLogout = async () => {
     toast.custom((t) => (
       <div className="flex flex-col gap-3 rounded-lg bg-white p-4 shadow-lg border border-gray-200">
@@ -258,6 +258,7 @@ const Sidebar = ({ activeTab, setActiveTab }: { activeTab: string, setActiveTab:
             { id: 'inventory' as const, label: 'Inventory', icon: ArchiveIcon },
             { id: 'payments' as const, label: 'Payments', icon: CardStackIcon },
             { id: 'credits' as const, label: 'Credits', icon: TokensIcon },
+            { id: 'users' as const, label: 'Users', icon: TokensIcon },
           ].map((item) => {
             const IconComponent = item.icon;
             return (
@@ -332,6 +333,307 @@ const Header = ({ title, subtitle }: { title: string, subtitle?: string }) => {
   );
 };
 
+// Create User Form Component
+interface CreateUserFormProps {
+  onUserCreated: () => void;
+}
+
+const CreateUserForm = ({ onUserCreated }: CreateUserFormProps) => {
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    full_name: '',
+    age: '',
+    office_unit: '',
+    position: '',
+    birthday: '',
+    contact: '',
+    email: '',
+    password: '',
+  });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const validateStep1 = () => {
+    if (!formData.full_name.trim() || !formData.age || !formData.office_unit.trim() || !formData.position) {
+      toast.error('Incomplete Form', {
+        description: 'Please fill all fields in this step.',
+        duration: 3000,
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep2 = () => {
+    if (!formData.birthday || !formData.contact.trim() || !formData.email.trim() || !formData.password) {
+      toast.error('Incomplete Form', {
+        description: 'Please fill all fields in this step.',
+        duration: 3000,
+      });
+      return false;
+    }
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      toast.error('Invalid Email', {
+        description: 'Please enter a valid email address.',
+        duration: 3000,
+      });
+      return false;
+    }
+    // Password validation
+    if (formData.password.length < 6) {
+      toast.error('Weak Password', {
+        description: 'Password must be at least 6 characters long.',
+        duration: 3000,
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (validateStep1()) {
+      setStep(2);
+    }
+  };
+
+  const handleBackStep = () => {
+    setStep(1);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validateStep2()) {
+      return;
+    }
+
+    setLoading(true);
+    const loadingToast = toast.loading('Creating user account...');
+
+    try {
+      const { error } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            full_name: formData.full_name,
+            age: parseInt(formData.age),
+            office_unit: formData.office_unit,
+            position: formData.position,
+            birthday: formData.birthday,
+            contact: formData.contact,
+          },
+        },
+      });
+
+      toast.dismiss(loadingToast);
+
+      if (error) {
+        toast.error('Registration Failed', {
+          description: error.message,
+          duration: 3000,
+        });
+      } else {
+        toast.success('User Created Successfully', {
+          description: `Account created for ${formData.full_name}. A verification email has been sent.`,
+          duration: 3000,
+        });
+
+        // Reset form
+        setFormData({
+          full_name: '',
+          age: '',
+          office_unit: '',
+          position: '',
+          birthday: '',
+          contact: '',
+          email: '',
+          password: '',
+        });
+        setStep(1);
+        
+        // Call onUserCreated callback
+        onUserCreated();
+      }
+    } catch (err) {
+      toast.dismiss(loadingToast);
+      toast.error('Error', {
+        description: err instanceof Error ? err.message : 'An error occurred while creating the user.',
+        duration: 3000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl p-6 shadow-lg hover:border-white/40 transition-all duration-300">
+        <h2 className="text-2xl font-bold text-gray-900 mb-6">
+          {step === 1 ? 'Create New User - Step 1' : 'Create New User - Step 2'}
+        </h2>
+
+        <form onSubmit={handleSubmit}>
+          {/* Step 1 */}
+          {step === 1 && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="full_name" className="block text-sm font-medium text-gray-900 mb-2">Full Name</label>
+                <input
+                  id="full_name"
+                  type="text"
+                  name="full_name"
+                  value={formData.full_name}
+                  onChange={handleInputChange}
+                  placeholder="Enter full name"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="age" className="block text-sm font-medium text-gray-900 mb-2">Age</label>
+                  <input
+                    id="age"
+                    type="number"
+                    name="age"
+                    value={formData.age}
+                    onChange={handleInputChange}
+                    placeholder="Enter age"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="office_unit" className="block text-sm font-medium text-gray-900 mb-2">Office / Unit</label>
+                  <input
+                    id="office_unit"
+                    type="text"
+                    name="office_unit"
+                    value={formData.office_unit}
+                    onChange={handleInputChange}
+                    placeholder="Enter office/unit"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="position" className="block text-sm font-medium text-gray-900 mb-2">Position</label>
+                <select
+                  id="position"
+                  name="position"
+                  value={formData.position}
+                  onChange={handleInputChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                >
+                  <option value="">Select position</option>
+                  <option value="Teaching">Teaching</option>
+                  <option value="Non-Teaching">Non-Teaching</option>
+                  <option value="Admin">Admin</option>
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  onClick={handleNextStep}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition-all"
+                >
+                  Next Step
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2 */}
+          {step === 2 && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="birthday" className="block text-sm font-medium text-gray-900 mb-2">Birthday</label>
+                <input
+                  id="birthday"
+                  type="date"
+                  name="birthday"
+                  value={formData.birthday}
+                  onChange={handleInputChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contact" className="block text-sm font-medium text-gray-900 mb-2">Contact Details</label>
+                <input
+                  id="contact"
+                  type="text"
+                  name="contact"
+                  value={formData.contact}
+                  onChange={handleInputChange}
+                  placeholder="09XXXXXXXXX"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-gray-900 mb-2">Email Address</label>
+                <input
+                  id="email"
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  placeholder="Enter email address"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="password" className="block text-sm font-medium text-gray-900 mb-2">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  placeholder="Enter password (min. 6 characters)"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  onClick={handleBackStep}
+                  variant="outline"
+                  className="flex-1 border border-gray-300 text-gray-700 font-medium py-2 rounded-lg hover:bg-gray-50 transition-all"
+                  disabled={loading}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg transition-all disabled:opacity-50"
+                  disabled={loading}
+                >
+                  {loading ? 'Creating...' : 'Create User'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+};
+
 export default function AdminDashboard() {
   const [stats, setStats] = useState<DashboardStats>({
     totalRooms: 0,
@@ -349,7 +651,7 @@ export default function AdminDashboard() {
   const [credits, setCredits] = useState<Credit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'rooms' | 'bookings' | 'inventory' | 'payments' | 'credits'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'rooms' | 'bookings' | 'inventory' | 'payments' | 'credits' | 'users'>('overview');
 
   useEffect(() => {
     fetchAllData();
@@ -466,6 +768,7 @@ export default function AdminDashboard() {
       case 'inventory': return { title: 'Inventory Management', subtitle: 'Monitor stock levels and supplies' };
       case 'payments': return { title: 'Payments History', subtitle: 'View all payment transactions' };
       case 'credits': return { title: 'Credits & Refunds', subtitle: 'Manage customer credits and refunds' };
+      case 'users': return { title: 'User Management', subtitle: 'Create and manage system users' };
       default: return { title: 'Dashboard' };
     }
   };
@@ -826,6 +1129,9 @@ export default function AdminDashboard() {
           </table>
         </TableCard>
       )}
+
+      {/* Users Tab */}
+      {activeTab === 'users' && <CreateUserForm onUserCreated={fetchAllData} />}
         </div>
       </div>
     </div>
